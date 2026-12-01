@@ -1,121 +1,85 @@
-# ShareAja 📋🚀
+# ShareAja
 
-> **Online Clipboard Instan & Minimalis** — Bagikan teks, tautan, atau kode antar perangkat (PC ke HP atau sebaliknya) dalam hitungan detik tanpa login dan tanpa dependensi eksternal (*Zero npm dependencies*).
-
----
-
-## ✨ Fitur Utama
-
-- **Zero Dependencies:** 100% menggunakan native module Node.js (`node:http`, `node:crypto`, `node:assert`). Ringan, cepat, dan aman dari kerentanan dependency chain.
-- **Auto-Sync & Auto-Save:** Perubahan teks tersimpan otomatis dan tersinkronisasi antar tab/perangkat secara polling berkala.
-- **Burn After Reading (1x Baca):** Opsi pesan rahasia yang langsung musnah/terhapus permanen dari server setelah dibaca sekali oleh penerima.
-- **QR Code Terintegrasi:** Buka link di HP dengan memindai QR code SVG bawaan tanpa library pihak ketiga.
-- **Custom Link / Slug:** Buat tautan sesuai kebutuhan (contoh: `/catatan-rapat`, `/kode-token`).
-- **Dark Mode:** Deteksi otomatis preferensi sistem (`prefers-color-scheme`) dan tombol switch manual tersimpan di `localStorage`.
-- **Hybrid Storage:**
-  - Standalone: Memori lokal (`Map`) dengan TTL 24 jam.
-  - Serverless / Multi-Instance: Terintegrasi dengan Upstash Redis atau Vercel KV melalui REST API.
-- **Batas Aman:** Mendukung hingga 50.000 karakter per clip dengan proteksi payload limit (HTTP 413).
+> Online clipboard instan — bagikan teks, tautan, atau kode antar perangkat tanpa login.
 
 ---
 
-## 🚀 Memulai (Local Setup)
+## Stack
 
-### Prasyarat
-- Node.js versi 18.0.0 ke atas.
+| Lapisan | Teknologi |
+|---|---|
+| Runtime | Node.js 20+ |
+| Framework | Next.js 16 (App Router) + TypeScript |
+| Styling | Tailwind CSS v4 (`@theme` tokens) |
+| UI primitives | Radix UI (`switch`, `accordion`, `dialog`) |
+| State & sync | React 19 + custom hook (`fetch` + edit-version race guard) |
+| Enkripsi | Web Crypto API (AES-GCM 256) |
+| QR | `qrcode` → SVG langsung (tanpa canvas) |
+| Ikon & favicon | SVG 1-bit pixel + generator PNG/ICO Node (`node:zlib`, tanpa `sharp`) |
+| Storage | In-memory + disk fallback, atau Upstash Redis / Vercel KV via REST |
 
-### Menjalankan Server
+---
+
+## Menjalankan
+
 ```bash
-# Clone repository
-git clone https://github.com/strng-fer/shareaja.git
-cd shareaja
-
-# Jalankan server
-npm start
-```
-Server berjalan di `http://localhost:3000`. Buka alamat tersebut di browser untuk langsung menggunakan URL acak baru.
-
-### Menjalankan Self-Test
-Proyek ini dilengkapi tes otomatis bawaan tanpa framework pengujian eksternal:
-```bash
-npm test
+npm install
+npm run dev          # http://localhost:3000
+npm test             # 12 assertion stdlib (tanpa framework)
+npm run generate:favicons
+npm run build && npm start
 ```
 
 ---
 
-## ⚙️ Variabel Lingkungan (Environment Variables)
+## Environment Variables
 
-ShareAja dapat langsung berjalan tanpa konfigurasi apa pun (menggunakan in-memory storage). Untuk deployment persistent atau serverless, gunakan variabel berikut:
+Semua opsional. Tanpa konfigurasi, aplikasi jalan dengan memori + backup disk.
 
-| Variabel | Keterangan | Wajib? |
-|---|---|---|
-| `PORT` | Port server HTTP lokal (default: `3000`) | Opsional |
-| `UPSTASH_REDIS_REST_URL` / `KV_REST_API_URL` | URL REST endpoint Upstash Redis / Vercel KV | Opsional |
-| `UPSTASH_REDIS_REST_TOKEN` / `KV_REST_API_TOKEN` | Bearer Token REST Upstash / Vercel KV | Opsional |
-
----
-
-## 🌐 Panduan Deployment
-
-### 1. Vercel (Rekomendasi Serverless)
-Konfigurasi `vercel.json` sudah tersedia di repository.
-1. Push repository ke GitHub.
-2. Import project di dashboard [Vercel](https://vercel.com).
-3. (Opsional) Pasang integrasi Upstash KV / Vercel KV dan hubungkan environment variables.
-4. Klik **Deploy**.
-
-### 2. Render / Railway / Fly.io / VPS
-ShareAja berjalan sebagai server Node.js standar.
-- **Build Command:** *(kosongkan)*
-- **Start Command:** `npm start`
-- Port otomatis dibaca dari `process.env.PORT`.
+| Variabel | Keterangan |
+|---|---|
+| `KV_REST_API_URL` / `UPSTASH_REDIS_REST_URL` | Endpoint REST Redis KV |
+| `KV_REST_API_TOKEN` / `UPSTASH_REDIS_REST_TOKEN` | Bearer token Redis KV |
 
 ---
 
-## 📡 Dokumentasi API
+## API
 
-### 1. Mengambil Teks Clip
-- **Endpoint:** `GET /api/:id`
-- **Response `200 OK`:**
+Kontrak lama dipertahankan.
+
+### `GET /api/:id`
+
 ```json
-{
-  "text": "Isi teks catatan...",
-  "updatedAt": 1700000000000,
-  "burn": false
-}
+{ "text": "...", "file": null, "updatedAt": 1700000000000, "burn": false, "readOnly": false, "hasPin": false, "exists": true }
 ```
-*Catatan:* Jika clip memiliki flag `burn: true`, teks akan dikembalikan bersama flag `"burned": true`, dan data di server langsung dihapus.
 
-### 2. Menyimpan / Memperbarui Clip
-- **Endpoint:** `POST /api/:id`
-- **Headers:** `Content-Type: application/json`
-- **Request Body:**
-```json
-{
-  "text": "Teks yang ingin dibagikan",
-  "burn": false
-}
-```
-- **Response `200 OK`:**
-```json
-{
-  "ok": true,
-  "updatedAt": 1700000000000,
-  "burn": false
-}
-```
+- `exists: false` — clip belum ada atau kadaluarsa (beda dari clip yang sengaja dikosongkan).
+- `locked: true` — perlu header `x-pin`.
+- `burned: true` — pesan 1x baca, sudah dihapus dari server.
+
+### `POST /api/:id`
+
+Body: `{ "text": "...", "file": { "name", "type", "data" }, "burn": false, "readOnly": false, "pin": "1234" }`
+
+Status: `200` ok · `400` PIN/JSON invalid · `403` PIN salah atau read-only · `413` teks >50.000 karakter atau file >5MB.
+
+### `POST /api/:id/verify`
+
+Body: `{ "pin": "1234" }` → `200 { ok: true }` atau `403`. Maksimal 5 percobaan per menit per instance.
 
 ---
 
-## 🗺️ Roadmap Fitur
-Rencana pengembangan selanjutnya dapat dilihat pada [ROADMAP.md](./ROADMAP.md):
-- [ ] Mode Kunci / PIN proteksi.
-- [ ] End-to-End Encryption (E2EE) via Web Crypto API.
-- [ ] Preview Markdown & Syntax Highlighting.
-- [ ] Pengiriman file/gambar ringkas (<5 MB).
-- [ ] PWA (Progressive Web App) dengan Service Worker.
+## Fitur
+
+- Auto-save ter-debounce (600ms) + polling 3 detik, dengan guard anti-timpa berbasis versi edit.
+- Auto-backup `localStorage` per clip, dipulihkan saat server kosong.
+- Burn after reading, Read-Only, PIN (SHA-256), E2EE (AES-GCM, kunci di hash tautan).
+- Lampiran ≤5MB via drag & drop atau paste.
+- Shortcut: `Ctrl/Cmd+S` simpan, `Ctrl/Cmd+Shift+C` salin teks, `Esc` batal konfirmasi hapus.
+- Tema Dark Charcoal (default) / Warm Paper, tersimpan di `localStorage`, anti-FOUC.
 
 ---
 
-## 📄 Lisensi
-[MIT License](./LICENSE)
+## Lisensi
+
+[MIT](./LICENSE)
