@@ -32,6 +32,20 @@ npm run build && npm start
 
 ---
 
+## Deploy
+
+Project Vercel wajib memakai **Framework Preset: Next.js**. Kalau preset masih `Other`, Vercel menyajikan folder `public/` sebagai situs statis dan semua route Next.js jadi 404.
+
+```bash
+vercel project update shareaja --framework nextjs
+vercel deploy --prod
+```
+
+Push ke `main` sudah otomatis memicu deployment production lewat Git integration.
+
+
+---
+
 ## Environment Variables
 
 Semua opsional. Tanpa konfigurasi, aplikasi jalan dengan memori + backup disk.
