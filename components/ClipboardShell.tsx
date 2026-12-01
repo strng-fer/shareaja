@@ -68,11 +68,11 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
   const empty = sync.text.length === 0 && !sync.file && sync.state !== "locked";
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[1120px] flex-col border-line sm:border-x">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[1120px] flex-col border-line pb-[env(safe-area-inset-bottom)] sm:border-x 2xl:max-w-[1280px]">
       <TopBar id={id} />
-      <main className="flex flex-1 flex-col border-line lg:grid lg:grid-cols-[7fr_3fr] lg:divide-x lg:divide-line">
-        <section aria-label="Editor clipboard" className="flex min-h-[60vh] flex-col border-b border-line lg:border-b-0">
-          <div className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
+      <main className="flex flex-1 flex-col border-line lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:divide-x lg:divide-line xl:grid-cols-[minmax(0,8fr)_minmax(0,3fr)]">
+        <section aria-label="Editor clipboard" className="flex min-h-[var(--editor-min-h)] flex-1 flex-col border-b border-line lg:border-b-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5 sm:px-5">
             <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">
               Editor · {sync.text.length.toLocaleString("id-ID")} karakter · {lines} baris
             </span>
@@ -109,7 +109,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
                 maxLength={50000}
                 aria-label="Isi clipboard"
                 placeholder="Ketik, tempel teks, atau jatuhkan file untuk mulai berbagi."
-                className="h-full min-h-[38vh] w-full resize-none bg-surface px-4 py-4 font-mono text-[14px] leading-[1.65] text-ink placeholder:text-ink-3 focus:outline-none sm:px-5"
+                className="h-full min-h-[var(--editor-min-h)] w-full resize-none bg-surface px-4 py-3.5 font-mono text-[16px] leading-[1.65] text-ink placeholder:text-ink-3 focus:outline-none sm:px-5 sm:py-4 sm:text-[14px]"
               />
               {dragging ? (
                 <div className="pointer-events-none absolute inset-2 border border-dashed border-accent" />
@@ -143,7 +143,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
               <button
                 type="button"
                 onClick={() => sync.edit({ file: null })}
-                className="rounded-tui border border-line px-2 py-1 font-mono text-[11px] text-danger hover:border-danger"
+                className="flex h-10 shrink-0 items-center rounded-tui border border-line px-3 font-mono text-[11px] text-danger hover:border-danger sm:h-8 sm:px-2"
                 aria-label="Hapus lampiran"
               >
                 HAPUS
@@ -152,7 +152,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
           ) : null}
 
           {empty && sync.state !== "loading" ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5 sm:px-5">
+            <div className="flex flex-col gap-2 border-t border-line px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
               <p className="font-mono text-[12px] leading-relaxed text-ink-3">
                 Clipboard /{id} kosong. Ketik, tempel teks, atau jatuhkan file untuk mulai berbagi.
               </p>
@@ -167,7 +167,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
                     textareaRef.current?.focus();
                   }
                 }}
-                className="rounded-tui border border-line px-2 py-1 text-[12px] font-medium text-ink-2 hover:border-line-strong hover:text-ink"
+                className="flex h-10 items-center justify-center rounded-tui border border-line px-3 text-[13px] font-medium text-ink-2 hover:border-line-strong hover:text-ink sm:h-8 sm:px-2 sm:text-[12px]"
               >
                 Tempel dari Clipboard
               </button>
@@ -177,7 +177,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
           <ActionBar sync={sync} />
         </section>
 
-        <aside aria-label="Panel berbagi" className="hidden flex-col gap-5 px-5 py-4 lg:flex">
+        <aside aria-label="Panel berbagi" className="hidden flex-col gap-5 overflow-y-auto px-5 py-4 lg:flex">
           <ShareRail sync={sync} idPrefix="rail" />
           <div className="border-t border-line pt-4">
             <SecurityPanel sync={sync} idPrefix="rail" />
@@ -200,7 +200,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
         </div>
       </main>
 
-      <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line px-4 py-2 font-mono text-[11px] text-ink-3 sm:px-5">
+      <footer className="flex flex-col gap-0.5 border-t border-line px-4 py-2 font-mono text-[11px] text-ink-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:px-5">
         <span>
           ShareAja v{version} · TTL 7 hari · Auto-backup aktif
         </span>
@@ -221,6 +221,7 @@ function TopBar({ id }: { id: string }) {
   function toggleTheme() {
     const next = dark ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", next === "light" ? "#EFECE4" : "#121211"));
     try {
       localStorage.setItem("theme", next);
     } catch {}
@@ -228,10 +229,10 @@ function TopBar({ id }: { id: string }) {
   }
 
   return (
-    <header className="flex h-[52px] items-center justify-between gap-3 border-b border-line px-4 sm:px-5">
+    <header className="flex h-[52px] items-center justify-between gap-2 border-b border-line px-3 pt-[env(safe-area-inset-top)] sm:gap-3 sm:px-5">
       <div className="flex min-w-0 items-center gap-2">
         <BrandMark />
-        <a href="/" className="text-[18px] font-bold tracking-[-0.02em] text-ink">
+        <a href="/" className="flex h-10 items-center text-[17px] font-bold tracking-[-0.02em] text-ink sm:text-[18px]">
           ShareAja
         </a>
         <span className="hidden font-mono text-[12px] text-ink-3 sm:inline">/{id}</span>
@@ -241,13 +242,13 @@ function TopBar({ id }: { id: string }) {
           type="button"
           onClick={toggleTheme}
           aria-label={dark ? "Aktifkan tema terang" : "Aktifkan tema gelap"}
-          className="flex h-9 w-9 items-center justify-center rounded-tui border border-line text-ink-2 hover:border-line-strong hover:text-ink"
+          className="flex h-10 w-10 items-center justify-center rounded-tui border border-line text-ink-2 hover:border-line-strong hover:text-ink sm:h-9 sm:w-9"
         >
           <Icon name="theme" />
         </button>
         <a
           href="/new"
-          className="flex h-9 items-center gap-1.5 rounded-tui border border-line px-3 text-[13px] font-medium text-ink hover:border-line-strong"
+          className="flex h-10 items-center gap-1.5 rounded-tui border border-line px-3 text-[13px] font-medium text-ink hover:border-line-strong sm:h-9"
         >
           <Icon name="new" />
           Baru
@@ -261,7 +262,7 @@ function AccordionItem({ value, title, children }: { value: string; title: strin
   return (
     <Accordion.Item value={value} className="border-b border-line last:border-b-0">
       <Accordion.Header>
-        <Accordion.Trigger className="group flex w-full items-center justify-between px-4 py-3 text-left text-[13px] font-medium text-ink">
+        <Accordion.Trigger className="group flex min-h-[44px] w-full items-center justify-between px-4 py-3 text-left text-[13px] font-medium text-ink">
           {title}
           <span aria-hidden="true" className="font-mono text-[11px] text-ink-3 group-data-[state=open]:hidden">
             [+]

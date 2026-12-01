@@ -20,9 +20,14 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#121211",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
-const themeScript = `try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
+const themeScript =
+  `try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);` +
+  `document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',t==='light'?'#EFECE4':'#121211')})}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

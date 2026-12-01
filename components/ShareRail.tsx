@@ -55,7 +55,7 @@ export function ShareRail({ sync, idPrefix = "share" }: { sync: Sync; idPrefix?:
         <form onSubmit={go} className="mt-2">
           <span className="mb-1 block font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">Custom link</span>
           <div className="flex">
-            <span className="flex items-center border border-r-0 border-line bg-elevated px-2 font-mono text-[11px] text-ink-3">
+            <span className="flex items-center border border-r-0 border-line bg-elevated px-2 font-mono text-[16px] text-ink-3 sm:text-[11px]">
               /
             </span>
             <input
@@ -64,7 +64,7 @@ export function ShareRail({ sync, idPrefix = "share" }: { sync: Sync; idPrefix?:
               placeholder="catatan-rapat"
               aria-label="Slug custom"
               aria-invalid={Boolean(slugError)}
-              className="min-w-0 flex-1 rounded-none border border-line bg-surface px-2 py-2 font-mono text-[12px] text-ink placeholder:text-ink-3"
+              className="min-w-0 flex-1 rounded-none border border-line bg-surface px-2 py-2 font-mono text-[16px] text-ink placeholder:text-ink-3 sm:text-[12px]"
             />
             <button
               type="submit"
@@ -85,7 +85,7 @@ export function ShareRail({ sync, idPrefix = "share" }: { sync: Sync; idPrefix?:
         <h2 id={`${idPrefix}-qr`} className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-2">
           Pindai QR HP
         </h2>
-        {shareUrl ? <QrFrame value={shareUrl} /> : <div className="mx-auto h-[144px] w-[144px] bg-[var(--qr-light)]" />}
+        {shareUrl ? <QrFrame value={shareUrl} /> : <div className="mx-auto aspect-square w-full max-w-[144px] bg-[var(--qr-light)]" />}
       </section>
     </>
   );

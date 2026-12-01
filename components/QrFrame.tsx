@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 
-export function QrFrame({ value, size = 144 }: { value: string; size?: number }) {
+export function QrFrame({ value }: { value: string }) {
   const [svg, setSvg] = useState("");
 
   useEffect(() => {
     let alive = true;
     QRCode.toString(value, {
       type: "svg",
-      margin: 2,
+      margin: 4,
       errorCorrectionLevel: "M",
       color: { dark: "#121211", light: "#F0EDE6" },
     })
@@ -26,13 +26,9 @@ export function QrFrame({ value, size = 144 }: { value: string; size?: number })
   }, [value]);
 
   return (
-    <div className="relative mx-auto" style={{ width: size, height: size }}>
+    <div className="relative mx-auto aspect-square w-full max-w-[144px]">
       <div className="absolute inset-0 bg-[var(--qr-light)]" />
-      <div
-        className="relative [&>svg]:h-full [&>svg]:w-full"
-        style={{ width: size, height: size }}
-        dangerouslySetInnerHTML={{ __html: svg }}
-      />
+      <div className="relative h-full w-full [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
       <Bracket className="left-0 top-0 border-l border-t" />
       <Bracket className="right-0 top-0 border-r border-t" />
       <Bracket className="bottom-0 left-0 border-b border-l" />

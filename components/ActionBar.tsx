@@ -6,8 +6,8 @@ import type { useClipboardSync } from "@/hooks/useClipboardSync";
 
 type Sync = ReturnType<typeof useClipboardSync>;
 
-const btn = "flex h-9 items-center gap-1.5 rounded-tui border border-line px-3 text-[13px] font-medium text-ink transition-colors duration-100 hover:border-line-strong disabled:opacity-40";
-const accentBtn = "flex h-9 items-center gap-1.5 rounded-tui border border-accent bg-accent px-3 text-[13px] font-medium text-accent-ink transition-colors duration-100 disabled:opacity-40";
+const btn = "flex h-10 items-center justify-center gap-1.5 rounded-tui border border-line px-3 text-[13px] font-medium text-ink transition-colors duration-100 hover:border-line-strong disabled:opacity-40 sm:h-9";
+const accentBtn = "flex h-10 items-center justify-center gap-1.5 rounded-tui border border-accent bg-accent px-3 text-[13px] font-medium text-accent-ink transition-colors duration-100 disabled:opacity-40 sm:h-9";
 
 export function ActionBar({ sync }: { sync: Sync }) {
   const [copied, setCopied] = useState(false);
@@ -54,43 +54,52 @@ export function ActionBar({ sync }: { sync: Sync }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 sm:px-5">
       {sync.dirty ? (
-        <button type="button" onClick={() => void sync.save()} disabled={busy} className={accentBtn}>
+        <button type="button" onClick={() => void sync.save()} disabled={busy} className={`${accentBtn} w-full sm:w-auto`}>
           Simpan
         </button>
       ) : (
-        <button type="button" onClick={copy} disabled={busy} className={accentBtn}>
+        <button type="button" onClick={copy} disabled={busy} className={`${accentBtn} w-full sm:w-auto`}>
           <Icon name={copied ? "check" : "copy"} />
           {copied ? "Tersalin" : "Salin Teks"}
         </button>
       )}
-      {sync.dirty ? (
-        <button type="button" onClick={copy} disabled={busy} className={btn}>
-          <Icon name="copy" />
-          Salin
-        </button>
-      ) : (
-        <button type="button" onClick={() => void sync.save()} disabled={busy} className={btn}>
-          Simpan
-        </button>
-      )}
+      <div className="flex w-full items-center gap-2 sm:w-auto">
+        {sync.dirty ? (
+          <button type="button" onClick={copy} disabled={busy} className={`${btn} flex-1 sm:flex-none`}>
+            <Icon name="copy" />
+            Salin
+          </button>
+        ) : (
+          <button type="button" onClick={() => void sync.save()} disabled={busy} className={`${btn} flex-1 sm:flex-none`}>
+            Simpan
+          </button>
+        )}
 
-      <button type="button" onClick={() => fileRef.current?.click()} className={btn}>
-        <Icon name="file" />
-        File
-      </button>
-      <input
-        ref={fileRef}
-        type="file"
-        className="hidden"
-        onChange={(e) => {
-          void upload(e.target.files?.[0]);
-          e.target.value = "";
-        }}
-      />
-      <button type="button" onClick={() => void sync.load(false, true)} disabled={busy} className={btn}>
-        <Icon name="refresh" />
-        Muat Ulang
-      </button>
+        <button type="button" onClick={() => fileRef.current?.click()} className={`${btn} flex-1 sm:flex-none`}>
+          <Icon name="file" />
+          File
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          className="hidden"
+          onChange={(e) => {
+            void upload(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => void sync.load(false, true)}
+          disabled={busy}
+          aria-label="Muat ulang dari server"
+          className={`${btn} flex-1 sm:flex-none`}
+        >
+          <Icon name="refresh" />
+          <span aria-hidden="true" className="hidden xs:inline">Muat Ulang</span>
+          <span aria-hidden="true" className="xs:hidden">Muat</span>
+        </button>
+      </div>
 
       <button
         type="button"
@@ -102,7 +111,7 @@ export function ActionBar({ sync }: { sync: Sync }) {
           setConfirmClear(false);
           sync.clear();
         }}
-        className={`ml-auto flex h-9 items-center gap-1.5 rounded-tui border px-3 text-[13px] font-medium transition-colors duration-100 ${
+        className={`mt-1 flex h-10 w-full items-center justify-center rounded-tui border px-3 text-[13px] font-medium transition-colors duration-100 sm:ml-auto sm:mt-0 sm:h-9 sm:w-auto ${
           confirmClear ? "border-danger bg-danger text-accent-ink" : "border-line text-danger hover:border-danger"
         }`}
       >

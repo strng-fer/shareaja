@@ -20,6 +20,20 @@
 
 ---
 
+## Layout Adaptif
+
+| Lebar | Perilaku |
+|---|---|
+| `< 416px` | Satu kolom penuh. CTA utama selebar layar, aksi sekunder dibagi rata 3 kolom, tombol hapus baris sendiri. Label tombol jadi `Muat`. |
+| `416px – 899px` | Satu kolom. Panel Bagikan & Proteksi jadi dua accordion di bawah editor. |
+| `>= 900px` | Split-pane `7fr : 3fr`. Rail kanan memuat tautan, QR, dan proteksi sekaligus. |
+| `>= 1280px` | Split jadi `8fr : 3fr`, rail lebih lega. |
+| `>= 1536px` | Lebar kontainer naik ke `1280px`. |
+
+Detail lain: font input `16px` di mobile (mencegah zoom iOS), target sentuh `44px` via `@media (pointer: coarse)` untuk semua perangkat sentuh termasuk tablet, `env(safe-area-inset-*)` untuk notch/home indicator, `viewport-fit=cover`, tinggi editor turun ke `9rem` saat ponsel landscape pendek, dan `prefers-reduced-motion` mematikan transisi.
+
+---
+
 ## Menjalankan
 
 ```bash

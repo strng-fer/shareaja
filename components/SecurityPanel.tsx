@@ -8,7 +8,7 @@ import type { useClipboardSync } from "@/hooks/useClipboardSync";
 type Sync = ReturnType<typeof useClipboardSync>;
 
 const rowClass =
-  "flex w-full items-center justify-between gap-3 rounded-tui border border-line bg-surface px-3 py-2.5 text-left transition-colors duration-100 hover:border-line-strong";
+  "flex min-h-[44px] w-full items-center justify-between gap-3 rounded-tui border border-line bg-surface px-3 py-2.5 text-left transition-colors duration-100 hover:border-line-strong sm:min-h-0";
 
 export function SecurityPanel({ sync, idPrefix = "sec" }: { sync: Sync; idPrefix?: string }) {
   const [open, setOpen] = useState(false);
@@ -68,23 +68,31 @@ export function SecurityPanel({ sync, idPrefix = "sec" }: { sync: Sync; idPrefix
         />
       </div>
 
-      <label className="mt-3 block" htmlFor={`${idPrefix}-pin`}>
-        <span className="mb-1 block font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">PIN (4–6 digit)</span>
-        <input
-          id={`${idPrefix}-pin`}
-          type="password"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={6}
-          value={sync.pin}
-          onChange={(e) => sync.setPin(e.target.value.replace(/\D/g, ""))}
-          placeholder="····"
-          className="w-full rounded-tui border border-line bg-surface px-3 py-2 font-mono text-[13px] tracking-[0.3em] text-ink placeholder:text-ink-3 focus:border-line-strong"
-        />
-      </label>
-      <p className="mt-1.5 font-mono text-[11px] leading-relaxed text-ink-3">
-        PIN disimpan sebagai hash SHA-256. Isi 4–6 digit lalu Simpan.
-      </p>
+      <form
+        className="mt-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void sync.save();
+        }}
+      >
+        <label className="block" htmlFor={`${idPrefix}-pin`}>
+          <span className="mb-1 block font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">PIN (4–6 digit)</span>
+          <input
+            id={`${idPrefix}-pin`}
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={6}
+            value={sync.pin}
+            onChange={(e) => sync.setPin(e.target.value.replace(/\D/g, ""))}
+            placeholder="····"
+            className="w-full rounded-tui border border-line bg-surface px-3 py-2 font-mono text-[16px] tracking-[0.3em] text-ink placeholder:text-ink-3 focus:border-line-strong sm:text-[13px]"
+          />
+        </label>
+        <p className="mt-1.5 font-mono text-[11px] leading-relaxed text-ink-3">
+          PIN disimpan sebagai hash SHA-256. Isi 4–6 digit lalu Simpan.
+        </p>
+      </form>
 
       {sync.state === "locked" ? (
         <button type="button" onClick={() => setOpen(true)} className={`${rowClass} mt-3 justify-center`}>
@@ -112,7 +120,7 @@ export function SecurityPanel({ sync, idPrefix = "sec" }: { sync: Sync; idPrefix
                 onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))}
                 placeholder="····"
                 aria-label="PIN"
-                className="w-full rounded-tui border border-line bg-elevated px-3 py-2.5 font-mono text-[15px] tracking-[0.4em] text-ink placeholder:text-ink-3"
+                className="w-full rounded-tui border border-line bg-elevated px-3 py-2.5 font-mono text-[16px] tracking-[0.4em] text-ink placeholder:text-ink-3"
               />
               {error ? (
                 <p role="alert" className="mt-2 font-mono text-[12px] text-danger">
@@ -122,12 +130,12 @@ export function SecurityPanel({ sync, idPrefix = "sec" }: { sync: Sync; idPrefix
               <div className="mt-4 flex gap-2">
                 <button
                   type="submit"
-                  className="rounded-tui border border-accent bg-accent px-3 py-2 text-[13px] font-medium text-accent-ink"
+                  className="h-10 flex-1 rounded-tui border border-accent bg-accent px-3 text-[13px] font-medium text-accent-ink"
                 >
                   Buka Clipboard
                 </button>
                 <Dialog.Close asChild>
-                  <button type="button" className="rounded-tui border border-line px-3 py-2 text-[13px] text-ink-2">
+                  <button type="button" className="h-10 flex-1 rounded-tui border border-line px-3 text-[13px] text-ink-2">
                     Batal
                   </button>
                 </Dialog.Close>
@@ -165,9 +173,9 @@ function Toggle({
           id={id}
           checked={checked}
           onCheckedChange={onChange}
-          className="relative h-[20px] w-[36px] shrink-0 rounded-tui border border-line-strong bg-base data-[state=checked]:border-accent data-[state=checked]:bg-accent"
+          className="relative h-[24px] w-[44px] shrink-0 rounded-tui border border-line-strong bg-base data-[state=checked]:border-accent data-[state=checked]:bg-accent sm:h-[20px] sm:w-[36px]"
         >
-          <Switch.Thumb className="block h-[14px] w-[14px] translate-x-[2px] bg-ink-2 transition-transform duration-100 data-[state=checked]:translate-x-[18px] data-[state=checked]:bg-accent-ink" />
+          <Switch.Thumb className="block h-[18px] w-[18px] translate-x-[2px] bg-ink-2 transition-transform duration-100 data-[state=checked]:translate-x-[22px] data-[state=checked]:bg-accent-ink sm:h-[14px] sm:w-[14px] sm:data-[state=checked]:translate-x-[18px]" />
         </Switch.Root>
       </span>
     </label>

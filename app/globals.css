@@ -19,6 +19,8 @@
 
   --radius-none: 0px;
   --radius-tui: 2px;
+
+  --breakpoint-xs: 26rem;
 }
 
 :root {
@@ -36,6 +38,7 @@
   --state-ok: #74a56b;
   --state-danger: #e0675a;
   --qr-light: #f0ede6;
+  --editor-min-h: 16rem;
 }
 
 [data-theme="light"] {
@@ -60,9 +63,44 @@ body {
   height: 100%;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   background: var(--bg-base);
   color: var(--text-primary);
+  overscroll-behavior-y: none;
+}
+
+/* Short landscape phones: editor must not push the action bar off-screen. */
+@media (max-height: 520px) and (orientation: landscape) {
+  :root {
+    --editor-min-h: 9rem;
+  }
+}
+
+/* Touch devices of any width (tablets included) get 44px targets. */
+@media (pointer: coarse) {
+  button,
+  [role="switch"] {
+    min-height: 44px;
+  }
+
+  button[aria-label] {
+    min-width: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 *:focus-visible {
