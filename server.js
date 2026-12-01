@@ -307,6 +307,10 @@ function getHtml(id) {
         </div>
       </div>
     </div>
+    <footer style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-size:11px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+      <span>ShareAja v1.1.0 — Update: Auto-backup lokal, guard anti-timpa &amp; TTL 7 hari</span>
+      <span>Storage: ${kvUrl && kvToken ? 'Redis KV' : 'Memory + Local Backup'}</span>
+    </footer>
   </div>
 
   <script>
