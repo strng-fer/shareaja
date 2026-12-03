@@ -375,6 +375,13 @@ export function useClipboardSync(id: string, initial: PublicClip) {
       }
     }
 
+    const params = new URLSearchParams(window.location.search);
+    const shared = params.get("text");
+    if (shared) {
+      history.replaceState(null, "", window.location.pathname + window.location.hash);
+      edit({ text: shared });
+    }
+
     const tick = setInterval(() => {
       if (!document.hidden) void loadRef.current(true);
     }, 3000);
