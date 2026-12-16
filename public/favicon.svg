@@ -1,13 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="28" height="28" fill="none">
 <style>
-:root{--ink:#121211;--paper:#f0ede6;--accent:#d97757}
-@media (prefers-color-scheme: light){:root{--ink:#181715;--paper:#efece4}}
+:root{--brand:#4f46e5;--card:#121417;--line:#ffffff}
+@media (prefers-color-scheme: dark){:root{--brand:#a5b4fc;--card:#eef1f3;--line:#0a0b0d}}
 </style>
-<g fill="none">
-<rect x="3.5" y="3.5" width="9" height="11" fill="var(--ink)" stroke="var(--paper)" stroke-width="1"/>
-<rect x="6" y="1" width="4" height="3" fill="var(--accent)"/>
-<rect x="5" y="8" width="6" height="1" fill="var(--paper)"/>
-<rect x="5" y="10" width="6" height="1" fill="var(--paper)"/>
-<rect x="5" y="12" width="3" height="1" fill="var(--paper)"/>
-</g>
+<rect x="1" y="3" width="18" height="21" rx="5" fill="var(--brand)" transform="rotate(-10 10 14)"/>
+<rect x="7" y="5" width="19" height="22" rx="5" fill="var(--card)"/>
+<path d="M12 13h9m-9 5h6" stroke="var(--line)" stroke-width="2.1" stroke-linecap="round"/>
 </svg>
