@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ClipFile } from "@/lib/store";
 import { Icon } from "@/components/Icon";
 
-const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-tui border border-line-strong px-3 text-[13px] font-medium hover:border-ink-2 disabled:opacity-60";
+const button = "subtle-button px-3 text-[13px] font-medium text-ink disabled:opacity-60";
 
 async function toPng(source: string) {
   const image = new Image();
@@ -68,19 +68,32 @@ export function Attachment({ file, onRemove }: { file: ClipFile; onRemove?: () =
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         {image && !broken ? (
           <Dialog.Root>
-            <Dialog.Trigger className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-tui border border-line-strong hover:border-ink"
+            <Dialog.Trigger className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-line bg-elevated transition-colors hover:border-line-strong"
               aria-label="Perbesar gambar">
-              <img ref={thumbnail} src={file.data} alt="" onError={() => setFailedSource(file.data)} className="h-full w-full object-cover" />
-              <span className="absolute right-0 bottom-0 bg-base p-1"><Icon name="external" /></span>
+              <img ref={thumbnail} src={file.data} alt="" onError={() => setFailedSource(file.data)} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+              <span className="absolute right-0 bottom-0 rounded-tl-lg bg-surface/90 p-1 text-ink"><Icon name="external" size={11} /></span>
             </Dialog.Trigger>
             <Dialog.Portal>
-              <Dialog.Overlay className="fixed inset-0 z-40 bg-black/90" />
-              <Dialog.Content aria-describedby={undefined} className="fixed inset-0 z-50 flex h-dvh flex-col bg-base p-4">
-                <div className="flex items-center justify-between gap-4 pb-4">
-                  <Dialog.Title className="truncate text-sm">{file.name}</Dialog.Title>
-                  <Dialog.Close className={button}>Tutup</Dialog.Close>
+              <Dialog.Overlay className="fixed inset-0 z-40 bg-black/75 backdrop-blur-xs" />
+              <Dialog.Content aria-describedby={undefined} className="fixed inset-0 z-50 flex h-dvh flex-col bg-base/95 p-4 sm:p-6">
+                <div className="site-width flex w-full flex-wrap items-center justify-between gap-3 pb-4">
+                  <Dialog.Title className="min-w-0 flex-1 truncate font-mono text-sm font-medium text-ink">{file.name}</Dialog.Title>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canCopy && (
+                      <button type="button" className={button} disabled={copying} onClick={copyImage}>
+                        <Icon name="copy" size={14} />{copying ? "Menyalin…" : "Salin gambar"}
+                      </button>
+                    )}
+                    <a className={button} href={file.data} download={file.name}>
+                      <Icon name="download" size={14} />Unduh
+                    </a>
+                    <Dialog.Close className={button} aria-label="Tutup pratinjau">
+                      <Icon name="close" size={16} />Tutup
+                    </Dialog.Close>
+                  </div>
                 </div>
-                <img src={file.data} alt={file.name} className="min-h-0 w-full flex-1 object-contain" />
+                <img src={file.data} alt={file.name} className="min-h-0 w-full flex-1 rounded-xl object-contain" />
+                {message && <p role="status" className="pt-3 text-center text-sm text-ink-2">{message}</p>}
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>
@@ -90,11 +103,13 @@ export function Attachment({ file, onRemove }: { file: ClipFile; onRemove?: () =
           className="min-h-11 px-2 text-[13px] text-danger hover:underline sm:order-last">Hapus</button>}
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           {image && canCopy && !broken && (
-            <button className={button + " grow"} disabled={copying} onClick={copyImage}>
-              <Icon name="copy" />{copying ? "Menyalin…" : "Salin gambar"}
+            <button type="button" className={button + " grow"} disabled={copying} onClick={copyImage}>
+              <Icon name="copy" size={14} />{copying ? "Menyalin…" : "Salin gambar"}
             </button>
           )}
-          <a className={button + " grow"} href={file.data} download={file.name}>{image ? "Unduh gambar" : "Unduh lampiran"}</a>
+          <a className={button + " grow"} href={file.data} download={file.name}>
+            <Icon name="download" size={14} />{image ? "Unduh gambar" : "Unduh lampiran"}
+          </a>
         </div>
       </div>
       {gif && <p className="text-xs text-ink-2">Salin mengambil satu bingkai. Unduh untuk menyimpan animasi.</p>}

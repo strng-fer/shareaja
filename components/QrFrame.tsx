@@ -10,9 +10,9 @@ export function QrFrame({ value }: { value: string }) {
     let alive = true;
     QRCode.toString(value, {
       type: "svg",
-      margin: 4,
+      margin: 2,
       errorCorrectionLevel: "M",
-      color: { dark: "#121211", light: "#F0EDE6" },
+      color: { dark: "#121417", light: "#ffffff" },
     })
       .then((out) => {
         if (alive) setSvg(out);
@@ -26,17 +26,8 @@ export function QrFrame({ value }: { value: string }) {
   }, [value]);
 
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[144px]">
-      <div className="absolute inset-0 bg-[var(--qr-light)]" />
+    <div className="relative mx-auto aspect-square w-full max-w-[164px] overflow-hidden rounded-xl border border-line bg-white p-2 shadow-[var(--shadow)]">
       <div className="relative h-full w-full [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
-      <Bracket className="left-0 top-0 border-l border-t" />
-      <Bracket className="right-0 top-0 border-r border-t" />
-      <Bracket className="bottom-0 left-0 border-b border-l" />
-      <Bracket className="bottom-0 right-0 border-b border-r" />
     </div>
   );
-}
-
-function Bracket({ className }: { className: string }) {
-  return <span aria-hidden="true" className={`pointer-events-none absolute h-[10px] w-[10px] border-line-strong ${className}`} />;
 }

@@ -17,10 +17,10 @@ export function SyncBadge({ state }: { state: SyncState }) {
   return (
     <span
       aria-live="polite"
-      className="font-mono text-[12px] leading-none tracking-[0.04em] whitespace-nowrap"
+      className="sync-status"
       style={{ color: view.color }}
     >
-      [{view.mark} {view.text}]
+      {view.text}
     </span>
   );
 }

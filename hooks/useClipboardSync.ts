@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePendingDraft } from "@/components/DraftProvider";
 import type { ClipFile, PublicClip } from "@/lib/store";
 
 export type SyncState = "loading" | "synced" | "unsaved" | "saving" | "error" | "burned" | "sent" | "locked" | "encrypted";
@@ -47,6 +48,7 @@ export function randomSecret() {
 type Snapshot = { text: string; file: ClipFile | null };
 
 export function useClipboardSync(id: string, initial: PublicClip) {
+  const pending = usePendingDraft();
   const locked = Boolean(initial.locked);
   const encrypted = initial.text?.startsWith(PREFIX) || initial.file?.data.startsWith(PREFIX);
   const startText = locked || encrypted ? "" : initial.text ?? "";
@@ -403,20 +405,18 @@ export function useClipboardSync(id: string, initial: PublicClip) {
     const shared = new URLSearchParams(location.search).get("text");
     if (shared !== null) history.replaceState(null, "", location.pathname + location.hash);
     setShareUrl(location.href);
-    let imported = "";
-    const key = "shareaja:import:" + id;
-    try {
-      imported = sessionStorage.getItem(key) ?? "";
-      sessionStorage.removeItem(key);
-    } catch {}
+    const imported = pending.current?.id === id ? pending.current : null;
+    if (imported) pending.current = null;
 
     if (initial.locked) {
       writeBackup(null);
       pauseRef.current = true;
     } else if (initial.burned || encrypted) {
       void applyServer(initial, false);
-    } else if (shared || (imported && !initial.exists)) {
-      edit({ text: shared || imported });
+    } else if (imported && !initial.exists) {
+      edit({ text: imported.text, file: imported.file });
+    } else if (shared) {
+      edit({ text: shared });
     } else if (!initial.exists && !editingRef.current) {
       const backup = readBackup();
       if (backup && (backup.text || backup.file)) {

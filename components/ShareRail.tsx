@@ -24,10 +24,10 @@ export function CopyLink({ sync, compact = false }: { sync: Sync; compact?: bool
 
   return (
     <button type="button" onClick={copyUrl} disabled={pending || !sync.shareUrl}
-      className="flex min-h-11 w-full items-center justify-between gap-2 rounded-tui border border-line-strong bg-surface px-3 text-left hover:border-ink-2 disabled:opacity-60">
+      className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3.5 text-left shadow-[var(--shadow)] transition-colors hover:border-line-strong hover:bg-elevated/60 disabled:opacity-60">
       <span className="truncate font-mono text-xs text-ink-2">{sync.shareUrl.split("#")[0].replace(/^https?:\/\//, "")}</span>
-      <span aria-live="polite" className="flex shrink-0 items-center gap-1 text-[13px] font-medium">
-        <Icon name={copied ? "check" : "copy"} />
+      <span aria-live="polite" className={`flex shrink-0 items-center gap-1.5 text-[13px] font-medium ${copied ? "text-ok" : "text-ink"}`}>
+        <Icon name={copied ? "check" : "copy"} size={14} />
         {pending ? "Belum tersimpan" : copied ? "Tersalin" : compact ? "Salin tautan" : "Salin"}
       </span>
     </button>
@@ -50,7 +50,7 @@ export function ShareRail({ sync, idPrefix = "share" }: { sync: Sync; idPrefix?:
         <h2 id={`${idPrefix}-qr`} className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-2">
           Pindai QR HP
         </h2>
-        {shareUrl ? <QrFrame key={shareUrl} value={shareUrl} /> : <div className="mx-auto aspect-square w-full max-w-[144px] bg-[var(--qr-light)]" />}
+        {shareUrl ? <QrFrame key={shareUrl} value={shareUrl} /> : <div className="mx-auto aspect-square w-full max-w-[164px] rounded-xl border border-line bg-elevated" />}
       </section>
     </>
   );

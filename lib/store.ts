@@ -26,8 +26,9 @@ const runtime = globalThis as typeof globalThis & { shareAjaClips?: Map<string, 
 const memClips = runtime.shareAjaClips ?? new Map<string, Clip>();
 const DISK_FILE = path.join(os.tmpdir(), "shareaja-clips.json");
 
-const kvUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const kvToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const useLocalOnly = process.env.SHAREAJA_LOCAL_STORE === "1";
+const kvUrl = useLocalOnly ? "" : process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const kvToken = useLocalOnly ? "" : process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 export const storageKind = kvUrl && kvToken ? "Redis KV" : "Memory + Local Backup";
 
 function loadDisk() {

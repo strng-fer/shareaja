@@ -14,15 +14,14 @@ export function EditorNotice({ notice }: { notice: Notice | null }) {
         background: danger ? "color-mix(in srgb, var(--state-danger) 10%, var(--bg-surface))" : "var(--bg-elevated)",
       }}
     >
-      <p className="font-mono text-[12px] leading-relaxed" style={{ color: danger ? "var(--state-danger)" : "var(--text-secondary)" }}>
-        {danger ? "[!] " : "[i] "}
+      <p className="text-[13px] leading-relaxed" style={{ color: danger ? "var(--state-danger)" : "var(--text-secondary)" }}>
         {notice.message}
       </p>
       {notice.action ? (
         <button
           type="button"
           onClick={notice.action.run}
-          className="rounded-tui border border-line-strong px-2 py-1 text-[12px] font-medium text-ink hover:bg-surface"
+          className="subtle-button h-9 min-h-0 px-3 text-[12px] font-medium text-ink"
         >
           {notice.action.label}
         </button>

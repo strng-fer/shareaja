@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { getClip, getRawClip, hashPin, isValidId, MAX_CHARS, MAX_FILE_CHARS, randomId, saveClip, setClip } from "../lib/store.ts";
+import { deleteClip, getClip, getRawClip, hashPin, isValidId, MAX_CHARS, MAX_FILE_CHARS, randomId, saveClip, setClip } from "../lib/store.ts";
 
 const checks = [];
 function check(name, fn) {
@@ -91,6 +91,7 @@ check("file attachment round trip + size limit", async () => {
 });
 
 check("poll revision stays stable until a write and is hidden behind a PIN", async () => {
+  await deleteClip("poll-test");
   const { body } = await saveClip("poll-test", { text: "first" });
   assert.ok(body.revision);
   assert.equal((await getClip("poll-test")).revision, body.revision);
@@ -99,6 +100,7 @@ check("poll revision stays stable until a write and is hidden behind a PIN", asy
   assert.notEqual(next.body.revision, body.revision);
   assert.equal((await getClip("poll-test")).revision, undefined);
   assert.equal((await getClip("poll-test", "1234")).revision, next.body.revision);
+  await deleteClip("poll-test");
 });
 
 check("one-time image survives PIN check and is delivered only once", async () => {

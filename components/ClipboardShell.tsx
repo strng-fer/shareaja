@@ -2,10 +2,12 @@
 
 import * as Accordion from "@radix-ui/react-accordion";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { readAttachment } from "@/lib/read-attachment";
 import { ActionBar } from "@/components/ActionBar";
 import { TopBar } from "@/components/TopBar";
 import { EditorNotice } from "@/components/EditorNotice";
 import { Attachment } from "@/components/Attachment";
+import { Icon } from "@/components/Icon";
 import { SecurityPanel } from "@/components/SecurityPanel";
 import { CopyLink, ShareRail } from "@/components/ShareRail";
 import { SyncBadge } from "@/components/SyncBadge";
@@ -22,21 +24,11 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
   const handleFile = useCallback(
     async (file?: File | null) => {
       if (!file || !sync.canEdit) return;
-      if (file.size > 5 * 1024 * 1024) {
-        sync.setNotice({ kind: "error", message: "Ukuran file maksimal 5MB." });
-        return;
+      try {
+        sync.edit({ file: await readAttachment(file) });
+      } catch (err) {
+        sync.setNotice({ kind: "error", message: (err as Error).message });
       }
-      const data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      }).catch(() => null);
-      if (!data) {
-        sync.setNotice({ kind: "error", message: "File tidak bisa dibaca. Pilih ulang file." });
-        return;
-      }
-      sync.edit({ file: { name: file.name, type: file.type || "application/octet-stream", data } });
     },
     [sync],
   );
@@ -76,13 +68,13 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
   const shareable = sync.state !== "burned" && !sync.hidden;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[1120px] flex-col border-line pb-[env(safe-area-inset-bottom)] sm:border-x 2xl:max-w-[1280px]">
+    <div className="workspace">
       <TopBar id={id} />
-      <main className="flex flex-1 flex-col border-line lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:divide-x lg:divide-line xl:grid-cols-[minmax(0,8fr)_minmax(0,3fr)]">
-        <section aria-label="Editor clipboard" className="flex min-w-0 min-h-[var(--editor-min-h)] flex-1 flex-col border-b border-line lg:border-b-0">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5 sm:px-5">
-            <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">
-              Editor · {sync.text.length.toLocaleString("id-ID")} karakter · {lines} baris
+      <main className="site-width workspace-grid">
+        <section aria-label="Editor clipboard" className="editor-panel frame">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-4 sm:px-5">
+            <span className="font-mono text-xs text-ink-2">
+              {sync.text.length.toLocaleString("id-ID")} karakter · {lines} baris
             </span>
             <SyncBadge state={sync.state} />
           </div>
@@ -100,7 +92,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
             </div>
           ) : (
             <div
-              className="relative flex-1"
+              className="editor-area relative flex-1"
               onDragOver={(e) => {
                 e.preventDefault();
                 if (sync.canEdit) setDragging(true);
@@ -124,7 +116,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
                 className="h-full min-h-[var(--editor-min-h)] w-full resize-none bg-surface px-4 py-3.5 font-mono text-[16px] leading-[1.65] text-ink placeholder:text-ink-3 focus:outline-none sm:px-5 sm:py-4 sm:text-[14px]"
               />
               {dragging ? (
-                <div className="pointer-events-none absolute inset-2 border border-dashed border-accent" />
+                <div className="drop-overlay">Lepaskan file untuk melampirkan</div>
               ) : null}
               {empty && sync.state === "loading" ? (
                 <div aria-hidden="true" className="pointer-events-none absolute inset-x-4 top-4 space-y-2 font-mono text-[14px] text-ink-3">
@@ -143,7 +135,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
           {empty && sync.state !== "loading" ? (
             <div className="flex flex-col gap-2 border-t border-line px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
               <p className="font-mono text-[12px] leading-relaxed text-ink-3">
-                Clipboard /{id} kosong. Ketik, tempel teks, atau jatuhkan file untuk mulai berbagi.
+                Perubahan akan tersimpan otomatis.
               </p>
               <button
                 type="button"
@@ -156,7 +148,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
                     textareaRef.current?.focus();
                   }
                 }}
-                className="flex h-10 items-center justify-center rounded-tui border border-line px-3 text-[13px] font-medium text-ink-2 hover:border-line-strong hover:text-ink sm:h-8 sm:px-2 sm:text-[12px]"
+                className="subtle-button"
               >
                 Tempel dari Clipboard
               </button>
@@ -166,7 +158,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
           <ActionBar sync={sync} onUpload={handleFile} />
         </section>
 
-        <aside aria-label="Panel berbagi" className="hidden flex-col gap-5 overflow-y-auto px-5 py-4 lg:flex">
+        <aside aria-label="Panel berbagi" className="editor-sidebar hidden flex-col gap-5 px-5 py-5 lg:flex">
           {shareable && <ShareRail sync={sync} idPrefix="rail" />}
           {(sync.canEdit || sync.state === "locked") && (
             <div className={shareable ? "border-t border-line pt-4" : ""}>
@@ -177,8 +169,8 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
           {sync.readOnly && !sync.canEdit && !sync.hidden && <p className="text-sm text-ink-2">Clipboard ini hanya bisa dibaca.</p>}
         </aside>
 
-        <div className="lg:hidden">
-          <Accordion.Root type="single" collapsible className="border-b border-line">
+        <div className="editor-mobile lg:hidden">
+          <Accordion.Root type="single" collapsible>
             {shareable && <AccordionItem value="share" title="Bagikan & QR">
               <div className="space-y-5 px-4 pb-4 pt-1">
                 <ShareRail sync={sync} idPrefix="mob-share" />
@@ -193,7 +185,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
         </div>
       </main>
 
-      <footer className="flex flex-col gap-0.5 border-t border-line px-4 py-2 font-mono text-[11px] text-ink-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:px-5">
+      <footer className="site-width flex flex-wrap items-center justify-between gap-2 py-5 font-mono text-xs text-ink-3">
         <span>
           ShareAja v{version} · TTL 7 hari
         </span>
@@ -207,13 +199,10 @@ function AccordionItem({ value, title, children }: { value: string; title: strin
   return (
     <Accordion.Item value={value} className="border-b border-line last:border-b-0">
       <Accordion.Header>
-        <Accordion.Trigger className="group flex min-h-[44px] w-full items-center justify-between px-4 py-3 text-left text-[13px] font-medium text-ink">
+        <Accordion.Trigger className="group flex min-h-[48px] w-full items-center justify-between px-4 py-3 text-left text-[14px] font-medium text-ink transition-colors hover:bg-elevated/50">
           {title}
-          <span aria-hidden="true" className="font-mono text-[11px] text-ink-3 group-data-[state=open]:hidden">
-            [+]
-          </span>
-          <span aria-hidden="true" className="hidden font-mono text-[11px] text-ink-3 group-data-[state=open]:inline">
-            [-]
+          <span aria-hidden="true" className="text-ink-2 transition-transform duration-200 group-data-[state=open]:rotate-180">
+            <Icon name="chevron" size={16} />
           </span>
         </Accordion.Trigger>
       </Accordion.Header>
