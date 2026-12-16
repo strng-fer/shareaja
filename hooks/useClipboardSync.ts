@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClipFile, PublicClip } from "@/lib/store";
 
-export type SyncState = "loading" | "synced" | "unsaved" | "saving" | "error" | "burned" | "locked";
+export type SyncState = "loading" | "synced" | "unsaved" | "saving" | "error" | "burned" | "sent" | "locked" | "encrypted";
 
 export type Notice = { kind: "error" | "info"; message: string; action?: { label: string; run: () => void } };
 
@@ -48,8 +48,9 @@ type Snapshot = { text: string; file: ClipFile | null };
 
 export function useClipboardSync(id: string, initial: PublicClip) {
   const locked = Boolean(initial.locked);
-  const startText = locked ? "" : initial.text ?? "";
-  const startFile = locked ? null : initial.file ?? null;
+  const encrypted = initial.text?.startsWith(PREFIX) || initial.file?.data.startsWith(PREFIX);
+  const startText = locked || encrypted ? "" : initial.text ?? "";
+  const startFile = locked || encrypted ? null : initial.file ?? null;
 
   const [text, setText] = useState(startText);
   const [file, setFile] = useState<ClipFile | null>(startFile);
@@ -57,7 +58,7 @@ export function useClipboardSync(id: string, initial: PublicClip) {
   const [readOnly, setReadOnly] = useState(Boolean(initial.readOnly));
   const [pin, setPin] = useState("");
   const [e2ee, setE2ee] = useState(false);
-  const [state, setState] = useState<SyncState>(locked ? "locked" : "synced");
+  const [state, setState] = useState<SyncState>(locked ? "locked" : encrypted ? "loading" : initial.burned ? "burned" : "synced");
   const [saved, setSaved] = useState<Snapshot>({ text: startText, file: startFile });
   const [notice, setNotice] = useState<Notice | null>(null);
 
@@ -70,6 +71,17 @@ export function useClipboardSync(id: string, initial: PublicClip) {
   const editingRef = useRef(false);
   const pauseRef = useRef(false);
   const e2eeRef = useRef(false);
+
+  const pendingEncrypted = useRef<PublicClip | null>(null);
+  const revisionRef = useRef(initial.revision);
+  const loadingRef = useRef(false);
+  const [backupFailed, setBackupFailed] = useState(false);
+  const [shareUrl, setShareUrl] = useState("");
+  const [viewer, setViewer] = useState(Boolean(initial.readOnly));
+  const hidden = state === "locked" || state === "encrypted";
+  const canEdit = !hidden && !viewer && state !== "burned" && state !== "sent" && state !== "loading";
+  const editableRef = useRef(canEdit);
+  editableRef.current = canEdit;
 
   const backupKey = `clip_backup:${id}`;
   const endpoint = `/api/${id}`;
@@ -84,10 +96,14 @@ export function useClipboardSync(id: string, initial: PublicClip) {
   }, [backupKey]);
 
   const writeBackup = useCallback(
-    (value: Snapshot) => {
+    (value: Snapshot | null) => {
       try {
-        localStorage.setItem(backupKey, JSON.stringify(value));
-      } catch {}
+        if (value) localStorage.setItem(backupKey, JSON.stringify(value));
+        else localStorage.removeItem(backupKey);
+        setBackupFailed(false);
+      } catch {
+        setBackupFailed(true);
+      }
     },
     [backupKey],
   );
@@ -96,91 +112,90 @@ export function useClipboardSync(id: string, initial: PublicClip) {
     async (data: PublicClip, quiet: boolean) => {
       if (data.locked) {
         pauseRef.current = true;
+        textRef.current = "";
+        fileRef.current = null;
+        writeBackup(null);
         setState("locked");
-        setNotice({ kind: "info", message: "Clipboard ini dilindungi PIN. Masukkan 4–6 digit PIN untuk membuka isi teks." });
+        setText("");
+        setFile(null);
+        setNotice(null);
+        return;
+      }
+
+      if (data.exists === false && !data.burned) {
+        // An expired or consumed clipboard must never be republished by polling.
+        if (textRef.current || fileRef.current) {
+          pauseRef.current = true;
+          setNotice({ kind: "info", message: "Isi tidak lagi tersedia di server. Salin draf ini sebelum menutup tab." });
+          setState("unsaved");
+        } else {
+          setState("synced");
+        }
         return;
       }
 
       if (data.burned) {
         pauseRef.current = true;
-        const burnedText = data.text ?? "";
-        textRef.current = burnedText;
-        fileRef.current = null;
-        setText(burnedText);
-        setFile(null);
-        setSaved({ text: burnedText, file: null });
-        setBurn(false);
-        setState("burned");
-        try {
-          localStorage.removeItem(backupKey);
-        } catch {}
-        return;
+        writeBackup(null);
       }
-
-      if (data.exists === false) {
-        if (textRef.current.length > 0 || fileRef.current) {
-          if (quiet) void saveRef.current();
-          return;
-        }
-        const backup = readBackup();
-        if (backup && (backup.text || backup.file)) {
-          textRef.current = backup.text ?? "";
-          fileRef.current = backup.file ?? null;
-          setText(backup.text ?? "");
-          setFile(backup.file ?? null);
-          setState("unsaved");
-          setNotice({ kind: "info", message: "Draf dipulihkan dari penyimpanan lokal." });
-          return;
-        }
-        setState("synced");
-        return;
-      }
-
+      const version = versionRef.current;
       setReadOnly(Boolean(data.readOnly));
-
+      setViewer(Boolean(data.readOnly && !pinRef.current));
       let incoming = data.text ?? "";
       let incomingFile = data.file ?? null;
       const secret = secretRef.current;
-
       if (incoming.startsWith(PREFIX) || incomingFile?.data.startsWith(PREFIX)) {
         e2eeRef.current = true;
         setE2ee(true);
-        if (!secret) {
-          setState("synced");
-          setNotice({ kind: "error", message: "Isi clipboard terenkripsi E2EE. Kunci tidak ada di tautan ini." });
-          return;
-        }
         try {
-          if (incoming.startsWith(PREFIX)) incoming = await decryptText(incoming, secret);
-          if (incomingFile?.data.startsWith(PREFIX)) {
-            incomingFile = { ...incomingFile, data: await decryptText(incomingFile.data, secret) };
-          }
+          if (!secret) throw new Error();
+          incoming = await decryptText(incoming, secret);
+          if (incomingFile) incomingFile = { ...incomingFile, data: await decryptText(incomingFile.data, secret) };
         } catch {
-          setState("error");
-          setNotice({ kind: "error", message: "Gagal mendekripsi isi. Kunci E2EE tidak cocok." });
+          pendingEncrypted.current = data;
+          pauseRef.current = true;
+          setText("");
+          setFile(null);
+          setState("encrypted");
+          setNotice({ kind: "error", message: secret
+            ? "Kunci tidak cocok. Buka kembali tautan lengkap dari pengirim."
+            : "Kunci enkripsi tidak ada. Minta tautan lengkap dari pengirim." });
           return;
         }
       }
-
+      if (version !== versionRef.current || editingRef.current) return;
+      pendingEncrypted.current = null;
+      revisionRef.current = data.revision;
       const changed = incoming !== textRef.current || incomingFile?.data !== fileRef.current?.data;
       setSaved({ text: incoming, file: incomingFile });
-      if (!editingRef.current) {
-        textRef.current = incoming;
-        fileRef.current = incomingFile;
-        setText(incoming);
-        setFile(incomingFile);
+      textRef.current = incoming;
+      fileRef.current = incomingFile;
+      setText(incoming);
+      setFile(incomingFile);
+      if (data.burned) {
+        setBurn(false);
+        setState("burned");
+        setNotice({ kind: "info", message: "Sekali baca. Salin atau unduh isi sebelum menutup halaman ini." });
+        return;
       }
-      writeBackup({ text: incoming, file: incomingFile });
+      writeBackup(data.hasPin || e2eeRef.current ? null : { text: incoming, file: incomingFile });
       if (quiet && changed) setNotice({ kind: "info", message: "Diperbarui dari perangkat lain." });
       setState("synced");
     },
-    [backupKey, readBackup, writeBackup],
+    [writeBackup],
   );
 
   const load = useCallback(
     async (quiet: boolean, force = false) => {
-      if (!force && (editingRef.current || savingRef.current || pauseRef.current)) return;
+      if (loadingRef.current || savingRef.current || (pauseRef.current && !force)) return;
+      if (!force && editingRef.current) return;
+      loadingRef.current = true;
       if (force) {
+        if (!editableRef.current) {
+          loadingRef.current = false;
+          return;
+        }
+        if (debounceRef.current) clearTimeout(debounceRef.current);
         editingRef.current = false;
         pauseRef.current = false;
       }
@@ -189,7 +204,15 @@ export function useClipboardSync(id: string, initial: PublicClip) {
       try {
         const headers: Record<string, string> = {};
         if (pinRef.current) headers["x-pin"] = pinRef.current;
+        if (quiet && revisionRef.current) headers["If-None-Match"] = '"' + revisionRef.current + '"';
         const res = await fetch(endpoint, { headers, cache: "no-store" });
+        if (res.status === 304) {
+          if (state === "error" && !editingRef.current) {
+            setState("synced");
+            setNotice(null);
+          }
+          return;
+        }
         if (!res.ok) throw new Error(String(res.status));
         const data = (await res.json()) as PublicClip;
         if (versionRef.current !== version || editingRef.current || savingRef.current) return;
@@ -201,13 +224,16 @@ export function useClipboardSync(id: string, initial: PublicClip) {
           message: "Gagal memuat dari server. Periksa koneksi lalu coba lagi.",
           action: { label: "Coba Muat Lagi", run: () => void loadRef.current(false) },
         });
+      } finally {
+        loadingRef.current = false;
       }
     },
-    [applyServer, endpoint],
+    [applyServer, endpoint, state],
   );
 
   const save = useCallback(async () => {
-    if (savingRef.current) return;
+    if (savingRef.current || !editableRef.current) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
     savingRef.current = true;
     const version = versionRef.current;
     const plain = textRef.current;
@@ -216,7 +242,7 @@ export function useClipboardSync(id: string, initial: PublicClip) {
     setNotice(null);
 
     try {
-      writeBackup({ text: plain, file: plainFile });
+      writeBackup(burn || pin || e2eeRef.current ? null : { text: plain, file: plainFile });
 
       let outbound = plain;
       let outboundFile = plainFile;
@@ -224,6 +250,7 @@ export function useClipboardSync(id: string, initial: PublicClip) {
         if (!secretRef.current) {
           secretRef.current = randomSecret();
           history.replaceState(null, "", `#${secretRef.current}`);
+          setShareUrl(location.href);
         }
         if (plain.length > 0) outbound = await encryptText(plain, secretRef.current);
         if (plainFile && !plainFile.data.startsWith(PREFIX)) {
@@ -249,16 +276,24 @@ export function useClipboardSync(id: string, initial: PublicClip) {
         throw new Error(body.error || "Gagal menyimpan");
       }
 
+      revisionRef.current = (await res.json()).revision;
       if (pin.trim()) pinRef.current = pin.trim();
-      if (versionRef.current === version) editingRef.current = false;
+      if (versionRef.current !== version) {
+        setState("unsaved");
+        if (debounceRef.current) clearTimeout(debounceRef.current);
+        debounceRef.current = setTimeout(() => void saveRef.current(), 100);
+        return;
+      }
+      editingRef.current = false;
+      setViewer(Boolean(readOnly && hasContent && !pinRef.current));
       setSaved({ text: plain, file: plainFile });
       pauseRef.current = Boolean(burn && hasContent);
-      setState(pauseRef.current ? "burned" : "synced");
+      setState(pauseRef.current ? "sent" : "synced");
     } catch (err) {
       setState("error");
       setNotice({
         kind: "error",
-        message: `${(err as Error).message}. Draf tetap diamankan di penyimpanan lokal.`,
+        message: `${(err as Error).message}. Salin isi sebelum menutup tab.`,
         action: { label: "Coba Simpan Lagi", run: () => void saveRef.current() },
       });
     } finally {
@@ -275,6 +310,7 @@ export function useClipboardSync(id: string, initial: PublicClip) {
 
   const edit = useCallback(
     (next: { text?: string; file?: ClipFile | null; burn?: boolean; readOnly?: boolean }) => {
+      if (!editableRef.current) return;
       versionRef.current += 1;
       editingRef.current = true;
       if (next.text !== undefined) {
@@ -289,14 +325,15 @@ export function useClipboardSync(id: string, initial: PublicClip) {
       if (next.readOnly !== undefined) setReadOnly(next.readOnly);
       setState("unsaved");
       setNotice(null);
-      writeBackup({ text: textRef.current, file: fileRef.current });
+      writeBackup((next.burn ?? burn) || pin || e2eeRef.current ? null : { text: textRef.current, file: fileRef.current });
       if (debounceRef.current) clearTimeout(debounceRef.current);
       debounceRef.current = setTimeout(() => void saveRef.current(), 600);
     },
-    [writeBackup],
+    [writeBackup, burn, pin],
   );
 
   const clear = useCallback(() => {
+    if (!editableRef.current) return;
     versionRef.current += 1;
     editingRef.current = true;
     textRef.current = "";
@@ -306,7 +343,6 @@ export function useClipboardSync(id: string, initial: PublicClip) {
     setBurn(false);
     setReadOnly(false);
     setPin("");
-    pinRef.current = "";
     pauseRef.current = false;
     try {
       localStorage.removeItem(backupKey);
@@ -337,6 +373,7 @@ export function useClipboardSync(id: string, initial: PublicClip) {
   );
 
   const toggleE2ee = useCallback((value: boolean) => {
+    if (!editableRef.current) return;
     e2eeRef.current = value;
     setE2ee(value);
     if (value) {
@@ -348,6 +385,7 @@ export function useClipboardSync(id: string, initial: PublicClip) {
       history.replaceState(null, "", window.location.pathname);
       secretRef.current = "";
     }
+    setShareUrl(location.href);
     if (textRef.current.length > 0 || fileRef.current) {
       versionRef.current += 1;
       editingRef.current = true;
@@ -362,31 +400,64 @@ export function useClipboardSync(id: string, initial: PublicClip) {
       setE2ee(true);
     }
 
-    if (initial.locked || initial.text?.startsWith(PREFIX) || initial.burned) {
-      void loadRef.current(false);
-    } else if (initial.exists === false) {
+    const shared = new URLSearchParams(location.search).get("text");
+    if (shared !== null) history.replaceState(null, "", location.pathname + location.hash);
+    setShareUrl(location.href);
+    let imported = "";
+    const key = "shareaja:import:" + id;
+    try {
+      imported = sessionStorage.getItem(key) ?? "";
+      sessionStorage.removeItem(key);
+    } catch {}
+
+    if (initial.locked) {
+      writeBackup(null);
+      pauseRef.current = true;
+    } else if (initial.burned || encrypted) {
+      void applyServer(initial, false);
+    } else if (shared || (imported && !initial.exists)) {
+      edit({ text: shared || imported });
+    } else if (!initial.exists && !editingRef.current) {
       const backup = readBackup();
       if (backup && (backup.text || backup.file)) {
         textRef.current = backup.text ?? "";
         fileRef.current = backup.file ?? null;
-        setText(backup.text ?? "");
-        setFile(backup.file ?? null);
+        setText(textRef.current);
+        setFile(fileRef.current);
+        pauseRef.current = true;
         setState("unsaved");
+        setNotice({ kind: "info", message: "Draf lokal dipulihkan. Tekan Simpan untuk membagikannya kembali." });
       }
     }
 
-    const params = new URLSearchParams(window.location.search);
-    const shared = params.get("text");
-    if (shared) {
-      history.replaceState(null, "", window.location.pathname + window.location.hash);
-      edit({ text: shared });
+    // Strict Mode remounts effects after consuming a single-use import.
+    if (editingRef.current) {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => void saveRef.current(), 600);
     }
 
+    // A corrected fragment can arrive without a new page navigation.
+    function onHashChange() {
+      const key = location.hash.slice(1);
+      if (key === secretRef.current) return;
+      const pending = pendingEncrypted.current;
+      if (pending) {
+        secretRef.current = key;
+        setShareUrl(location.href);
+        setNotice(null);
+        pauseRef.current = Boolean(pending.burned);
+        void applyServer(pending, false);
+      } else if (!editingRef.current && !savingRef.current && !pauseRef.current) {
+        location.reload();
+      }
+    }
+    window.addEventListener("hashchange", onHashChange);
     const tick = setInterval(() => {
       if (!document.hidden) void loadRef.current(true);
     }, 3000);
 
     return () => {
+      window.removeEventListener("hashchange", onHashChange);
       clearInterval(tick);
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
@@ -395,8 +466,22 @@ export function useClipboardSync(id: string, initial: PublicClip) {
 
   const dirty = text !== saved.text || file?.data !== saved.file?.data;
 
+  useEffect(() => {
+    if (!canEdit || (!dirty && state !== "unsaved" && state !== "saving")) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [canEdit, dirty, state]);
+
   return {
     id,
+    canEdit,
+    hidden,
+    shareUrl,
+    backupFailed,
     text,
     file,
     burn,

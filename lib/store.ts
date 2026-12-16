@@ -6,6 +6,7 @@ import path from "node:path";
 export type ClipFile = { name: string; type: string; data: string };
 
 export type Clip = {
+  revision?: string;
   text: string;
   file: ClipFile | null;
   exists: boolean;
@@ -20,7 +21,9 @@ export const TTL_MS = TTL_SECONDS * 1000;
 export const MAX_CHARS = 50000;
 export const MAX_FILE_CHARS = 7000000; // ~5MB base64
 
-const memClips = new Map<string, Clip>();
+// Next.js can bundle the page and API independently in the same process.
+const runtime = globalThis as typeof globalThis & { shareAjaClips?: Map<string, Clip> };
+const memClips = runtime.shareAjaClips ?? new Map<string, Clip>();
 const DISK_FILE = path.join(os.tmpdir(), "shareaja-clips.json");
 
 const kvUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -43,7 +46,10 @@ function saveDisk() {
   } catch {}
 }
 
-loadDisk();
+if (!runtime.shareAjaClips) {
+  loadDisk();
+  runtime.shareAjaClips = memClips;
+}
 
 async function kv(cmd: unknown[]) {
   if (!kvUrl || !kvToken) return null;
@@ -68,9 +74,7 @@ export function randomId() {
   return randomBytes(4).toString("hex");
 }
 
-export function isValidId(id: string) {
-  return id !== "new" && id !== "api" && /^[a-zA-Z0-9_-]{3,32}$/.test(id);
-}
+export { isValidId } from "./clip-id.ts";
 
 async function delClip(id: string) {
   memClips.delete(id);
@@ -106,6 +110,7 @@ export async function getRawClip(id: string): Promise<Clip> {
 }
 
 export type PublicClip = {
+  revision?: string;
   text?: string;
   file?: ClipFile | null;
   updatedAt: number;
@@ -138,6 +143,7 @@ export async function getClip(id: string, clientPin = ""): Promise<PublicClip> {
     };
   }
   return {
+    revision: clip.revision,
     text: clip.text || "",
     file: clip.file || null,
     updatedAt: clip.updatedAt,
@@ -155,6 +161,7 @@ export async function setClip(
 ) {
   const hasContent = Boolean(text || opts.file);
   const clip: Clip = {
+    revision: randomBytes(12).toString("hex"),
     text: text || "",
     file: opts.file ?? null,
     exists: true,
@@ -192,7 +199,7 @@ export async function saveClip(
     return { status: 413, body: { error: "Text exceeds 50000 characters limit" } };
   }
   if (data.file != null) {
-    if (typeof data.file !== "object" || typeof data.file.data !== "string" || data.file.data.length > MAX_FILE_CHARS) {
+    if (typeof data.file !== "object" || typeof data.file.name !== "string" || typeof data.file.type !== "string" || typeof data.file.data !== "string" || data.file.data.length > MAX_FILE_CHARS) {
       return { status: 413, body: { error: "File melebihi batas ukuran 5MB" } };
     }
   }
@@ -223,6 +230,7 @@ export async function saveClip(
     status: 200,
     body: {
       ok: true,
+      revision: clip.revision,
       updatedAt: clip.updatedAt,
       burn: clip.burn,
       readOnly: clip.readOnly,

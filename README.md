@@ -6,7 +6,7 @@
 
 **Online clipboard instan — bagikan teks, tautan, atau kode antar perangkat tanpa login.**
 
-Buka halaman, tempel teks, salin tautannya, buka di perangkat lain. Selesai.
+Pilih **Share your text**, tempel teks atau gambar, lalu bagikan tautan atau kode QR.
 
 [![Live](https://img.shields.io/badge/live-shareaja.vercel.app-121211?style=for-the-badge&logo=vercel&logoColor=white)](https://shareaja.vercel.app)
 [![License](https://img.shields.io/badge/license-MIT-2ea44f?style=for-the-badge)](./LICENSE)
@@ -54,12 +54,12 @@ Buka halaman, tempel teks, salin tautannya, buka di perangkat lain. Selesai.
 
 | Fitur | Keterangan |
 |---|---|
-| Tanpa login | Setiap kunjungan `/` atau `/new` langsung membuat slug acak 8 hex. |
+| Tanpa login | Beranda `/` menunggu pilihan pengguna. **Share your text** dan `/new` membuka clipboard baru. |
 | Slug custom | Ganti `/:id` jadi nama yang mudah diingat (3–32 karakter, `a-z A-Z 0-9 _ -`). |
 | Auto-save | Debounce 600ms setelah berhenti mengetik. |
-| Auto-sync | Polling 3 detik saat tab aktif (berhenti saat `document.hidden`). |
+| Auto-sync | Pemeriksaan tiap 3 detik saat tab aktif. Jika versi sama, respons HTTP 304 melewatkan pengiriman ulang isi dan gambar. |
 | Anti-timpa | Guard versi edit — polling tidak menimpa ketikan yang belum tersimpan. |
-| Backup lokal | Draft per-clip disimpan di `localStorage`, dipulihkan kalau server kosong. |
+| Backup lokal | Draf biasa dipulihkan dari `localStorage` bila server kosong. Tekan **Simpan** untuk membagikannya kembali. Mode sekali baca, PIN, dan enkripsi menghindari cadangan isi terbuka. |
 | Burn after reading | Pesan dihapus dari server setelah dibaca sekali. |
 | Read-Only | Clip terkunci untuk pengunjung tanpa PIN. |
 | PIN | 4–6 digit, disimpan sebagai hash SHA-256, dikirim via header `x-pin`. |
@@ -164,11 +164,13 @@ Ingin mengubah lalu menyimpan versi sendiri di GitHub?
 
 ### 1. Buat clipboard
 
-Buka aplikasi. URL otomatis jadi `https://<domain>/a1b2c3d4`. Ketik atau tempel apa saja — tersimpan sendiri.
+Buka beranda lalu pilih **Share your text**. Tautan baru dibuat saat tombol ditekan. Ketik atau tempel isi di editor untuk menyimpannya otomatis. Jika sudah punya kode, masukkan di **Buka kode clipboard**. Tautan langsung dan kode QR tetap membuka editor.
+
+Saat menerima teks dari menu Bagikan di HP, tinjau teks di beranda sebelum menekan **Share your text** atau pilih **Batalkan**. Teks yang diteruskan ke editor tidak ikut dalam tautan baru.
 
 ### 2. Bagikan
 
-Panel **Bagikan & QR** berisi tautan siap salin dan QR code. Scan QR dari HP, atau kirim tautannya lewat chat.
+Di HP, ketuk **Salin tautan** di atas editor. Panel **Bagikan & QR** berisi tautan siap salin dan QR code. Scan QR dari HP, atau kirim tautannya lewat chat.
 
 ### 3. Buka di perangkat lain
 
@@ -186,6 +188,8 @@ Panel **Proteksi**:
 ### 5. Lampiran
 
 Drag & drop file ke editor, paste screenshot dengan `Ctrl/Cmd+V`, atau klik tombol file. Maksimal ~5MB.
+
+Ketuk thumbnail untuk memperbesar gambar. Pilih **Unduh gambar** untuk menyimpan berkas asli atau **Salin gambar** untuk menempelkan gambar PNG ke aplikasi lain. Penyalinan membutuhkan HTTPS atau localhost dan izin dari browser. Untuk GIF animasi, salin hanya mengambil satu bingkai. Dalam mode sekali baca, ambil gambar sebelum menutup atau memuat ulang halaman.
 
 ### Enkripsi E2EE
 
@@ -211,7 +215,7 @@ npm run dev            # http://localhost:3000
 Script lain:
 
 ```bash
-npm test                    # 12 assertion stdlib, tanpa framework
+npm test                    # 14 pemeriksaan stdlib, tanpa framework
 npm run build && npm start  # build production
 npm run generate:favicons   # regenerate PNG/ICO dari public/favicon.svg
 ```
@@ -310,7 +314,7 @@ Clip berlaku 7 hari sejak update terakhir (sliding — `GET` non-burn memperpanj
 ```
 app/
   layout.tsx              font, metadata, viewport, script anti-FOUC tema
-  page.tsx                / → redirect ke slug acak
+  page.tsx                / → beranda, konfirmasi teks dari menu Bagikan
   new/page.tsx            /new → redirect ke slug acak
   [id]/page.tsx           halaman clipboard (server component)
   api/[id]/route.ts       GET + POST clip
@@ -318,7 +322,10 @@ app/
   manifest.ts             manifest PWA
   globals.css             token @theme + reset + utilitas
 components/
-  ClipboardShell.tsx      kerangka halaman, editor, toggle tema, accordion mobile
+  TopBar.tsx              identitas, tema dan navigasi
+  OpenCode.tsx            buka kode clipboard
+  Attachment.tsx          pratinjau, salin dan unduh lampiran
+  ClipboardShell.tsx      kerangka halaman, editor, accordion mobile
   ActionBar.tsx           simpan / muat / salin / hapus / baris baru
   ShareRail.tsx           tautan + slug custom + QR
   SecurityPanel.tsx       burn, read-only, PIN, E2EE
@@ -331,7 +338,9 @@ hooks/
 lib/
   store.ts               satu-satunya tempat aturan data: limit, PIN, read-only, TTL, storage
 scripts/
-  self-test.mjs          12 assertion tanpa framework
+  self-test.mjs          14 pemeriksaan tanpa framework
+  browser-test.py        regresi antarmuka dengan Playwright
+  browser-server.mjs     server lokal untuk pengujian browser
   generate-favicons.mjs  PNG/ICO generator pakai node:zlib
 docs/plan.md             analisis hilangnya teks saat idle/reopen
 ROADMAP.md               rencana fitur & status
@@ -361,7 +370,11 @@ Detail lain: font input `16px` di mobile (mencegah zoom iOS), target sentuh `44p
 npm test
 ```
 
-12 assertion `node:assert/strict`, tanpa framework, tanpa HTTP. Cakupan: generator & validator ID, clip kosong (`exists: false`), round-trip simpan/baca, slug custom, limit 50.000 karakter, burn after reading, PIN (lock, salah, verify, unlock), format PIN, read-only, lampiran file + batas ukuran, round-trip AES-GCM, dan `pinHash` yang tidak pernah keluar dari server.
+14 pemeriksaan `node:assert/strict`, tanpa framework, tanpa HTTP. Cakupan: generator & validator ID, clip kosong (`exists: false`), round-trip simpan/baca, slug custom, limit 50.000 karakter, burn after reading, PIN (lock, salah, verify, unlock), format PIN, read-only, lampiran file + batas ukuran, round-trip AES-GCM, versi untuk sinkronisasi, gambar sekali baca dengan PIN, dan `pinHash` yang tidak pernah keluar dari server.
+
+### Uji browser lokal
+
+Pasang Playwright dengan `python -m pip install playwright` lalu `python -m playwright install chromium`. Jalankan `npm run build` dan `node scripts/browser-server.mjs`. Server uji memakai port 3471, direktori sementara tersendiri, serta menonaktifkan Redis. Dari terminal kedua, jalankan `python scripts/browser-test.py`. Hentikan server dengan Ctrl+C setelah selesai.
 
 ---
 

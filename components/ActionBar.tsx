@@ -9,7 +9,7 @@ type Sync = ReturnType<typeof useClipboardSync>;
 const btn = "flex h-10 items-center justify-center gap-1.5 rounded-tui border border-line px-3 text-[13px] font-medium text-ink transition-colors duration-100 hover:border-line-strong disabled:opacity-40 sm:h-9";
 const accentBtn = "flex h-10 items-center justify-center gap-1.5 rounded-tui border border-accent bg-accent px-3 text-[13px] font-medium text-accent-ink transition-colors duration-100 disabled:opacity-40 sm:h-9";
 
-export function ActionBar({ sync }: { sync: Sync }) {
+export function ActionBar({ sync, onUpload }: { sync: Sync; onUpload: (file?: File) => void }) {
   const [copied, setCopied] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -31,24 +31,25 @@ export function ActionBar({ sync }: { sync: Sync }) {
   }, [confirmClear]);
 
   async function copy() {
-    await navigator.clipboard.writeText(sync.text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    if (!sync.text || sync.hidden) return;
+    try {
+      await navigator.clipboard.writeText(sync.text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      sync.setNotice({ kind: "error", message: "Salin otomatis gagal. Pilih dan salin teks secara manual." });
+    }
   }
 
-  async function upload(file?: File | null) {
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      sync.setNotice({ kind: "error", message: "Ukuran file maksimal 5MB." });
-      return;
-    }
-    const data = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(file);
-    });
-    sync.edit({ file: { name: file.name, type: file.type || "application/octet-stream", data } });
+  if (!sync.canEdit) {
+    if (!sync.text || sync.hidden) return null;
+    return (
+      <div className="border-t border-line px-4 py-3">
+        <button type="button" className={accentBtn} onClick={copy}>
+          <Icon name={copied ? "check" : "copy"} />{copied ? "Tersalin" : "Salin Teks"}
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -58,14 +59,14 @@ export function ActionBar({ sync }: { sync: Sync }) {
           Simpan
         </button>
       ) : (
-        <button type="button" onClick={copy} disabled={busy} className={`${accentBtn} w-full sm:w-auto`}>
+        <button type="button" onClick={copy} disabled={busy || !sync.text} className={`${accentBtn} w-full sm:w-auto`}>
           <Icon name={copied ? "check" : "copy"} />
           {copied ? "Tersalin" : "Salin Teks"}
         </button>
       )}
       <div className="flex w-full items-center gap-2 sm:w-auto">
         {sync.dirty ? (
-          <button type="button" onClick={copy} disabled={busy} className={`${btn} flex-1 sm:flex-none`}>
+          <button type="button" onClick={copy} disabled={busy || !sync.text} className={`${btn} flex-1 sm:flex-none`}>
             <Icon name="copy" />
             Salin
           </button>
@@ -84,13 +85,13 @@ export function ActionBar({ sync }: { sync: Sync }) {
           type="file"
           className="hidden"
           onChange={(e) => {
-            void upload(e.target.files?.[0]);
+            onUpload(e.target.files?.[0]);
             e.target.value = "";
           }}
         />
         <button
           type="button"
-          onClick={() => void sync.load(false, true)}
+          onClick={() => { if (!sync.dirty || confirm("Buang perubahan yang belum disimpan?")) void sync.load(false, true); }}
           disabled={busy}
           aria-label="Muat ulang dari server"
           className={`${btn} flex-1 sm:flex-none`}

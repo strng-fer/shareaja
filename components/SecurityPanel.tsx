@@ -17,8 +17,8 @@ export function SecurityPanel({ sync, idPrefix = "sec" }: { sync: Sync; idPrefix
   const activeCount = [sync.burn, sync.readOnly, sync.e2ee].filter(Boolean).length;
 
   useEffect(() => {
-    if (sync.state === "locked") setOpen(true);
-  }, [sync.state]);
+    if (sync.state === "locked" && (idPrefix === "mob-sec" || matchMedia("(min-width: 64rem)").matches)) setOpen(true);
+  }, [sync.state, idPrefix]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -44,55 +44,59 @@ export function SecurityPanel({ sync, idPrefix = "sec" }: { sync: Sync; idPrefix
         <span className="font-mono text-[11px] text-ink-3">{activeCount} aktif</span>
       </div>
 
-      <div className="space-y-2">
-        <Toggle
-          id={`${idPrefix}-burn`}
-          label="1x Baca"
-          hint="Musnah setelah dibuka sekali"
-          checked={sync.burn}
-          onChange={(v) => sync.edit({ burn: v })}
-        />
-        <Toggle
-          id={`${idPrefix}-readonly`}
-          label="Read-Only"
-          hint="Terkunci untuk pengunjung tanpa PIN"
-          checked={sync.readOnly}
-          onChange={(v) => sync.edit({ readOnly: v })}
-        />
-        <Toggle
-          id={`${idPrefix}-e2ee`}
-          label="Enkripsi E2EE"
-          hint="Kunci hanya ada di hash tautan"
-          checked={sync.e2ee}
-          onChange={(v) => sync.setE2ee(v)}
-        />
-      </div>
+      {sync.canEdit && (
+        <>
+          <div className="space-y-2">
+            <Toggle
+              id={`${idPrefix}-burn`}
+              label="1x Baca"
+              hint="Musnah setelah dibuka sekali"
+              checked={sync.burn}
+              onChange={(v) => sync.edit({ burn: v })}
+            />
+            <Toggle
+              id={`${idPrefix}-readonly`}
+              label="Read-Only"
+              hint="Terkunci untuk pengunjung tanpa PIN"
+              checked={sync.readOnly}
+              onChange={(v) => sync.edit({ readOnly: v })}
+            />
+            <Toggle
+              id={`${idPrefix}-e2ee`}
+              label="Enkripsi E2EE"
+              hint="Kunci hanya ada di hash tautan"
+              checked={sync.e2ee}
+              onChange={(v) => sync.setE2ee(v)}
+            />
+          </div>
 
-      <form
-        className="mt-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void sync.save();
-        }}
-      >
-        <label className="block" htmlFor={`${idPrefix}-pin`}>
-          <span className="mb-1 block font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">PIN (4–6 digit)</span>
-          <input
-            id={`${idPrefix}-pin`}
-            type="password"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={6}
-            value={sync.pin}
-            onChange={(e) => sync.setPin(e.target.value.replace(/\D/g, ""))}
-            placeholder="····"
-            className="w-full rounded-tui border border-line bg-surface px-3 py-2 font-mono text-[16px] tracking-[0.3em] text-ink placeholder:text-ink-3 focus:border-line-strong sm:text-[13px]"
-          />
-        </label>
-        <p className="mt-1.5 font-mono text-[11px] leading-relaxed text-ink-3">
-          PIN disimpan sebagai hash SHA-256. Isi 4–6 digit lalu Simpan.
-        </p>
-      </form>
+          <form
+            className="mt-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void sync.save();
+            }}
+          >
+            <label className="block" htmlFor={`${idPrefix}-pin`}>
+              <span className="mb-1 block font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">PIN (4–6 digit)</span>
+              <input
+                id={`${idPrefix}-pin`}
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={6}
+                value={sync.pin}
+                onChange={(e) => sync.setPin(e.target.value.replace(/\D/g, ""))}
+                placeholder="····"
+                className="w-full rounded-tui border border-line bg-surface px-3 py-2 font-mono text-[16px] tracking-[0.3em] text-ink placeholder:text-ink-3 focus:border-line-strong sm:text-[13px]"
+              />
+            </label>
+            <p className="mt-1.5 font-mono text-[11px] leading-relaxed text-ink-3">
+              PIN disimpan sebagai hash SHA-256. Isi 4–6 digit lalu Simpan.
+            </p>
+          </form>
+        </>
+      )}
 
       {sync.state === "locked" ? (
         <button type="button" onClick={() => setOpen(true)} className={`${rowClass} mt-3 justify-center`}>

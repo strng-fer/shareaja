@@ -90,6 +90,27 @@ check("file attachment round trip + size limit", async () => {
   assert.equal(tooBig.status, 413);
 });
 
+check("poll revision stays stable until a write and is hidden behind a PIN", async () => {
+  const { body } = await saveClip("poll-test", { text: "first" });
+  assert.ok(body.revision);
+  assert.equal((await getClip("poll-test")).revision, body.revision);
+  assert.equal((await getClip("poll-test")).revision, body.revision);
+  const next = await saveClip("poll-test", { text: "next", pin: "1234" });
+  assert.notEqual(next.body.revision, body.revision);
+  assert.equal((await getClip("poll-test")).revision, undefined);
+  assert.equal((await getClip("poll-test", "1234")).revision, next.body.revision);
+});
+
+check("one-time image survives PIN check and is delivered only once", async () => {
+  const file = { name: "gambar.png", type: "image/png", data: "data:image/png;base64,AA==" };
+  await setClip("once-img", "", { file, burn: true, pinHash: hashPin("1234") });
+  assert.equal((await getClip("once-img")).locked, true);
+  const first = await getClip("once-img", "1234");
+  assert.equal(first.burned, true);
+  assert.deepEqual(first.file, file);
+  assert.equal((await getClip("once-img", "1234")).file, null);
+});
+
 check("E2EE AES-GCM round trip (Web Crypto)", async () => {
   const enc = new TextEncoder();
   const secret = "kunciRahasia";

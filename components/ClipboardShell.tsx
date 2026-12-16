@@ -3,11 +3,11 @@
 import * as Accordion from "@radix-ui/react-accordion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActionBar } from "@/components/ActionBar";
-import { BrandMark } from "@/components/BrandMark";
+import { TopBar } from "@/components/TopBar";
 import { EditorNotice } from "@/components/EditorNotice";
-import { Icon } from "@/components/Icon";
+import { Attachment } from "@/components/Attachment";
 import { SecurityPanel } from "@/components/SecurityPanel";
-import { ShareRail } from "@/components/ShareRail";
+import { CopyLink, ShareRail } from "@/components/ShareRail";
 import { SyncBadge } from "@/components/SyncBadge";
 import { useClipboardSync } from "@/hooks/useClipboardSync";
 import type { PublicClip } from "@/lib/store";
@@ -21,7 +21,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
 
   const handleFile = useCallback(
     async (file?: File | null) => {
-      if (!file) return;
+      if (!file || !sync.canEdit) return;
       if (file.size > 5 * 1024 * 1024) {
         sync.setNotice({ kind: "error", message: "Ukuran file maksimal 5MB." });
         return;
@@ -31,7 +31,11 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
         reader.onload = () => resolve(String(reader.result));
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(file);
-      });
+      }).catch(() => null);
+      if (!data) {
+        sync.setNotice({ kind: "error", message: "File tidak bisa dibaca. Pilih ulang file." });
+        return;
+      }
       sync.edit({ file: { name: file.name, type: file.type || "application/octet-stream", data } });
     },
     [sync],
@@ -46,12 +50,15 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
       }
       if (mod && e.shiftKey && e.key.toLowerCase() === "c") {
         e.preventDefault();
-        void navigator.clipboard.writeText(sync.text);
+        if (sync.text && !sync.hidden) {
+          void navigator.clipboard?.writeText(sync.text).catch(() =>
+            sync.setNotice({ kind: "error", message: "Salin gagal. Pilih dan salin teks secara manual." }));
+        }
       }
     };
     const onPaste = (e: ClipboardEvent) => {
       const files = e.clipboardData?.files;
-      if (files?.length) {
+      if (sync.canEdit && files?.length) {
         e.preventDefault();
         void handleFile(files[0]);
       }
@@ -65,25 +72,30 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
   }, [handleFile, sync]);
 
   const lines = sync.text ? sync.text.split("\n").length : 0;
-  const empty = sync.text.length === 0 && !sync.file && sync.state !== "locked";
+  const empty = sync.text.length === 0 && !sync.file && sync.canEdit;
+  const shareable = sync.state !== "burned" && !sync.hidden;
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[1120px] flex-col border-line pb-[env(safe-area-inset-bottom)] sm:border-x 2xl:max-w-[1280px]">
       <TopBar id={id} />
       <main className="flex flex-1 flex-col border-line lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:divide-x lg:divide-line xl:grid-cols-[minmax(0,8fr)_minmax(0,3fr)]">
-        <section aria-label="Editor clipboard" className="flex min-h-[var(--editor-min-h)] flex-1 flex-col border-b border-line lg:border-b-0">
+        <section aria-label="Editor clipboard" className="flex min-w-0 min-h-[var(--editor-min-h)] flex-1 flex-col border-b border-line lg:border-b-0">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5 sm:px-5">
             <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">
               Editor · {sync.text.length.toLocaleString("id-ID")} karakter · {lines} baris
             </span>
             <SyncBadge state={sync.state} />
           </div>
+          {shareable && <div className="px-4 pb-3 lg:hidden"><CopyLink sync={sync} compact /></div>}
           <EditorNotice notice={sync.notice} />
+          {sync.backupFailed && <p role="alert" className="px-4 py-2 text-sm text-danger">
+            Cadangan lokal tidak tersedia. Salin atau unduh isi sebelum menutup tab.
+          </p>}
 
-          {sync.state === "locked" ? (
+          {sync.hidden ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
               <p className="max-w-[42ch] text-[13px] leading-relaxed text-ink-2">
-                Clipboard ini dilindungi PIN. Buka panel Proteksi untuk memasukkan PIN dan melihat isinya.
+                {sync.state === "locked" ? "Buka panel Proteksi dan masukkan PIN untuk melihat isi." : "Isi terenkripsi."}
               </p>
             </div>
           ) : (
@@ -91,7 +103,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
               className="relative flex-1"
               onDragOver={(e) => {
                 e.preventDefault();
-                setDragging(true);
+                if (sync.canEdit) setDragging(true);
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={(e) => {
@@ -104,7 +116,7 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
                 ref={textareaRef}
                 value={sync.text}
                 onChange={(e) => sync.edit({ text: e.target.value })}
-                readOnly={sync.readOnly}
+                readOnly={!sync.canEdit}
                 spellCheck={false}
                 maxLength={50000}
                 aria-label="Isi clipboard"
@@ -124,32 +136,9 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
             </div>
           )}
 
-          {sync.file ? (
-            <div className="flex items-center gap-3 border-t border-line bg-elevated px-4 py-2.5 sm:px-5">
-              {sync.file.type.startsWith("image/") ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={sync.file.data} alt="" className="h-9 w-9 border border-line object-cover" />
-              ) : (
-                <span className="flex h-9 w-9 items-center justify-center border border-line text-ink-2">
-                  <Icon name="file" size={14} />
-                </span>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-mono text-[12px] text-ink">{sync.file.name}</p>
-                <a href={sync.file.data} download={sync.file.name} className="font-mono text-[11px] text-ink-2 underline hover:text-ink">
-                  Unduh lampiran
-                </a>
-              </div>
-              <button
-                type="button"
-                onClick={() => sync.edit({ file: null })}
-                className="flex h-10 shrink-0 items-center rounded-tui border border-line px-3 font-mono text-[11px] text-danger hover:border-danger sm:h-8 sm:px-2"
-                aria-label="Hapus lampiran"
-              >
-                HAPUS
-              </button>
-            </div>
-          ) : null}
+          {sync.file && !sync.hidden && (
+            <Attachment file={sync.file} onRemove={sync.canEdit ? () => sync.edit({ file: null }) : undefined} />
+          )}
 
           {empty && sync.state !== "loading" ? (
             <div className="flex flex-col gap-2 border-t border-line px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
@@ -174,87 +163,43 @@ export function ClipboardShell({ id, initial, storage, version }: Props) {
             </div>
           ) : null}
 
-          <ActionBar sync={sync} />
+          <ActionBar sync={sync} onUpload={handleFile} />
         </section>
 
         <aside aria-label="Panel berbagi" className="hidden flex-col gap-5 overflow-y-auto px-5 py-4 lg:flex">
-          <ShareRail sync={sync} idPrefix="rail" />
-          <div className="border-t border-line pt-4">
-            <SecurityPanel sync={sync} idPrefix="rail" />
-          </div>
+          {shareable && <ShareRail sync={sync} idPrefix="rail" />}
+          {(sync.canEdit || sync.state === "locked") && (
+            <div className={shareable ? "border-t border-line pt-4" : ""}>
+              <SecurityPanel sync={sync} idPrefix="rail" />
+            </div>
+          )}
+          {sync.state === "burned" && <p className="text-sm text-ink-2">Isi sudah dihapus dari server.</p>}
+          {sync.readOnly && !sync.canEdit && !sync.hidden && <p className="text-sm text-ink-2">Clipboard ini hanya bisa dibaca.</p>}
         </aside>
 
         <div className="lg:hidden">
           <Accordion.Root type="single" collapsible className="border-b border-line">
-            <AccordionItem value="share" title="Bagikan & QR">
+            {shareable && <AccordionItem value="share" title="Bagikan & QR">
               <div className="space-y-5 px-4 pb-4 pt-1">
                 <ShareRail sync={sync} idPrefix="mob-share" />
               </div>
-            </AccordionItem>
-            <AccordionItem value="proteksi" title={`Proteksi (${[sync.burn, sync.readOnly, sync.e2ee].filter(Boolean).length} aktif)`}>
+            </AccordionItem>}
+            {(sync.canEdit || sync.state === "locked") && <AccordionItem value="proteksi" title={`Proteksi (${[sync.burn, sync.readOnly, sync.e2ee].filter(Boolean).length} aktif)`}>
               <div className="px-4 pb-4 pt-1">
                 <SecurityPanel sync={sync} idPrefix="mob-sec" />
               </div>
-            </AccordionItem>
+            </AccordionItem>}
           </Accordion.Root>
         </div>
       </main>
 
       <footer className="flex flex-col gap-0.5 border-t border-line px-4 py-2 font-mono text-[11px] text-ink-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:px-5">
         <span>
-          ShareAja v{version} · TTL 7 hari · Auto-backup aktif
+          ShareAja v{version} · TTL 7 hari
         </span>
         <span>Storage: {storage}</span>
       </footer>
     </div>
-  );
-}
-
-function TopBar({ id }: { id: string }) {
-  const [dark, setDark] = useState(true);
-
-  useEffect(() => {
-    const attr = document.documentElement.getAttribute("data-theme");
-    setDark(attr !== "light");
-  }, []);
-
-  function toggleTheme() {
-    const next = dark ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", next === "light" ? "#EFECE4" : "#121211"));
-    try {
-      localStorage.setItem("theme", next);
-    } catch {}
-    setDark(!dark);
-  }
-
-  return (
-    <header className="flex h-[52px] items-center justify-between gap-2 border-b border-line px-3 pt-[env(safe-area-inset-top)] sm:gap-3 sm:px-5">
-      <div className="flex min-w-0 items-center gap-2">
-        <BrandMark />
-        <a href="/" className="flex h-10 items-center text-[17px] font-bold tracking-[-0.02em] text-ink sm:text-[18px]">
-          ShareAja
-        </a>
-        <span className="hidden font-mono text-[12px] text-ink-3 sm:inline">/{id}</span>
-      </div>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={dark ? "Aktifkan tema terang" : "Aktifkan tema gelap"}
-          className="flex h-10 w-10 items-center justify-center rounded-tui border border-line text-ink-2 hover:border-line-strong hover:text-ink sm:h-9 sm:w-9"
-        >
-          <Icon name="theme" />
-        </button>
-        <a
-          href="/new"
-          className="flex h-10 items-center gap-1.5 rounded-tui border border-line px-3 text-[13px] font-medium text-ink hover:border-line-strong sm:h-9"
-        >
-          <Icon name="new" />
-          Baru
-        </a>
-      </div>
-    </header>
   );
 }
 

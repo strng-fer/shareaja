@@ -10,7 +10,14 @@ export async function GET(req: Request, { params }: Ctx) {
   if (!isValidId(id)) return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
 
   const clip = await getClip(id, req.headers.get("x-pin") ?? "");
-  return NextResponse.json(clip, { headers: { "Cache-Control": "no-store" } });
+  // Check authorization and one-time reads before considering a cached revision.
+  const headers = new Headers({ "Cache-Control": "no-store" });
+  if (clip.revision) {
+    const etag = '"' + clip.revision + '"';
+    headers.set("ETag", etag);
+    if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
+  }
+  return NextResponse.json(clip, { headers });
 }
 
 export async function POST(req: Request, { params }: Ctx) {

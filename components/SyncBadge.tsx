@@ -6,7 +6,9 @@ const LABEL: Record<SyncState, { mark: string; text: string; color: string }> = 
   unsaved: { mark: "▪", text: "UNSAVED", color: "var(--accent-primary)" },
   saving: { mark: "·", text: "SAVING", color: "var(--text-secondary)" },
   error: { mark: "!", text: "ERROR", color: "var(--state-danger)" },
-  burned: { mark: "×", text: "BURNED", color: "var(--state-danger)" },
+  burned: { mark: "×", text: "SEKALI BACA", color: "var(--text-primary)" },
+  sent: { mark: "✓", text: "SIAP DIBACA", color: "var(--text-primary)" },
+  encrypted: { mark: "!", text: "TERENKRIPSI", color: "var(--state-danger)" },
   locked: { mark: "▪", text: "LOCKED", color: "var(--accent-primary)" },
 };
 
